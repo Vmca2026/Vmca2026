@@ -26,6 +26,8 @@ import { startAutomations } from "./lib/automations";
 import { signaturesRouter } from "./routes/signatures";
 import { attachmentsRouter } from "./routes/attachments";
 import { vehiclesRouter } from "./routes/vehicles";
+import { opportunitiesRouter } from "./routes/opportunities";
+import { startWebScraper } from "./lib/webScraper";
 import { backfillContactedLeads } from "./lib/leadStatus";
 import { backfillMessageAttachments } from "./lib/attachmentBackfill";
 import { backfillLeadsFromVehicles } from "./lib/vehicleSync";
@@ -75,6 +77,7 @@ app.use("/api/daily", dailyRouter);
 app.use("/api/cockpit", cockpitRouter);
 app.use("/api/signatures", signaturesRouter);
 app.use("/api/vehicles", vehiclesRouter);
+app.use("/api/opportunities", opportunitiesRouter);
 app.use("/api", attachmentsRouter);
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
@@ -119,6 +122,7 @@ server.listen(port, () => {
   startLeadPhoneBackfill();
   startAreaCodeInference();
   startAutomations();
+  startWebScraper();
   backfillContactedLeads().catch((err) => console.error("Erro ao acertar status dos leads já respondidos:", err));
   backfillMessageAttachments().catch((err) => console.error("Erro ao ligar fotos antigas às mensagens:", err));
   backfillLeadsFromVehicles().catch((err) => console.error("Erro ao levar gastos do Histórico pros leads:", err));

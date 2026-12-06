@@ -25,6 +25,7 @@ export function SettingsPage() {
   const [dailyClosingGoal, setDailyClosingGoal] = useState("");
   const [storeName, setStoreName] = useState("");
   const [auditPhone, setAuditPhone] = useState("");
+  const [watchedGroupIds, setWatchedGroupIds] = useState("");
   const [storeAddress, setStoreAddress] = useState("");
   const [storeLat, setStoreLat] = useState("");
   const [storeLng, setStoreLng] = useState("");
@@ -41,6 +42,7 @@ export function SettingsPage() {
       setDailyClosingGoal(res.data.dailyClosingGoal?.toString() ?? "");
       setStoreName(res.data.storeName ?? "");
       setAuditPhone(res.data.auditPhone ?? "");
+      setWatchedGroupIds(res.data.watchedGroupIds ?? "");
       setStoreAddress(res.data.storeAddress ?? "");
       setStoreLat(res.data.storeLat?.toString() ?? "");
       setStoreLng(res.data.storeLng?.toString() ?? "");
@@ -122,6 +124,7 @@ export function SettingsPage() {
       storeLat: storeLat.trim() === "" ? null : Number(storeLat),
       storeLng: storeLng.trim() === "" ? null : Number(storeLng),
       auditPhone: auditPhone.replace(/\D/g, "") || null,
+      watchedGroupIds: watchedGroupIds.trim() || null,
     });
     setSaved(true);
   }
@@ -210,6 +213,22 @@ export function SettingsPage() {
             Pra pegar latitude/longitude: abra o endereço no Google Maps, clique com o botão direito no
             pino exato e clique nos números que aparecem (copia automaticamente).
           </p>
+        </div>
+
+        <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+          <div className="text-sm font-medium text-slate-600">Grupos de WhatsApp monitorados (Buscador)</div>
+          <p className="text-xs text-slate-500">
+            O Buscador lê as mensagens desses grupos atrás de anúncios de veículos abaixo da FIPE — nunca responde
+            nem participa do grupo, só lê. Cole o ID de cada grupo, separado por vírgula (formato
+            "1203630...@g.us"). Pra achar o ID: na aba WhatsApp, abra o grupo na importação de conversas, ou peça
+            pra equipe técnica consultar pelo próprio WhatsApp Web.
+          </p>
+          <input
+            value={watchedGroupIds}
+            onChange={(e) => setWatchedGroupIds(e.target.value)}
+            placeholder="120363012345678901@g.us, 120363098765432109@g.us"
+            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono text-xs"
+          />
         </div>
 
         <div>

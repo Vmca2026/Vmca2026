@@ -39,6 +39,9 @@ const schema = z.object({
   storeLng: z.number().nullable().optional(),
   // Número (DDI+DDD) que recebe o resumo diário, o follow-up semanal e os avisos do auditor.
   auditPhone: z.string().regex(/^\d{10,15}$/).nullable().optional(),
+  // IDs dos grupos de WhatsApp monitorados pelo Buscador de oportunidades de compra (separados
+  // por vírgula, ex: "1203630...@g.us,1203640...@g.us").
+  watchedGroupIds: z.string().nullable().optional(),
 });
 
 // Respostas rápidas da equipe — qualquer usuário logado usa e edita (não só admin), já que são
