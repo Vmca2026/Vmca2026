@@ -68,10 +68,22 @@ async function scrapeWatchedModel(model: { id: string; query: string }) {
     return;
   }
 
-  for (const listing of listings.slice(0, 20)) {
-    // Já processou esse anúncio antes (mesmo link)? Não gasta IA/FIPE de novo.
-    const existing = await prisma.purchaseOpportunity.findFirst({ where: { sourceUrl: listing.url } });
-    if (existing) continue;
+  const candidates = listings.slice(0, 20);
+
+  // Uma única consulta pra descobrir quais desses links já foram processados antes, em vez de
+  // uma consulta por anúncio — como toda tentativa processada fica salva agora (até as
+  // barradas), essa tabela só cresce, então os sourceUrl já vistos valem a pena checar em lote.
+  const alreadySeen = new Set(
+    (
+      await prisma.purchaseOpportunity.findMany({
+        where: { sourceUrl: { in: candidates.map((l) => l.url) } },
+        select: { sourceUrl: true },
+      })
+    ).map((o) => o.sourceUrl)
+  );
+
+  for (const listing of candidates) {
+    if (alreadySeen.has(listing.url)) continue; // já processado antes — não gasta IA/FIPE de novo
 
     await processListingText({
       source: "WEB",

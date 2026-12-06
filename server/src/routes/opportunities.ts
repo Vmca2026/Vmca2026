@@ -1,12 +1,14 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
-import { requireAuth } from "../middleware/auth";
+import { requireAdmin, requireAuth } from "../middleware/auth";
 import { processListingText } from "../lib/opportunities";
 import { getIO } from "../lib/events";
 
 export const opportunitiesRouter = Router();
-opportunitiesRouter.use(requireAuth);
+// Margem de compra e de revenda são dados financeiros sensíveis — mesmo padrão de acesso das
+// outras telas que mostram isso (Rentabilidade, Campanhas): só admin.
+opportunitiesRouter.use(requireAuth, requireAdmin);
 
 // Lista as oportunidades já aprovadas na moderação, as com maior margem primeiro (prioridade
 // primeiro) — é o que a tela do Buscador mostra. Filtra por status (padrão: esconde as
@@ -75,9 +77,20 @@ const updateSchema = z.object({
   status: z.enum(["NOVA", "DESCARTADA", "CONTATADO", "COMPRADO"]),
 });
 
+// O status de negociação (NOVA/CONTATADO/COMPRADO/DESCARTADA) só faz sentido depois que a
+// oportunidade passou pela moderação — senão o registro fica fora tanto da lista do Buscador
+// (que exige moderationStatus "APROVADA") quanto da fila de Moderação (que exige "PENDENTE"),
+// e some do app mesmo com o PATCH tendo funcionado.
 opportunitiesRouter.patch("/:id", async (req, res) => {
   const parsed = updateSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+
+  const current = await prisma.purchaseOpportunity.findUnique({ where: { id: req.params.id } });
+  if (!current) return res.status(404).json({ error: "Oportunidade não encontrada" });
+  if (current.moderationStatus !== "APROVADA") {
+    return res.status(409).json({ error: "Essa oportunidade ainda não foi aprovada na moderação" });
+  }
+
   const opportunity = await prisma.purchaseOpportunity.update({
     where: { id: req.params.id },
     data: parsed.data,

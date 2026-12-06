@@ -41,9 +41,9 @@ function PrivateRoutes() {
         <Route path="/parados" element={<Parados />} />
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/estoque" element={<Estoque />} />
-        <Route path="/central-anuncios" element={<CentralAnuncios />} />
-        <Route path="/buscador" element={<Buscador />} />
-        <Route path="/moderacao" element={<Moderacao />} />
+        {user.role === "ADMIN" && <Route path="/central-anuncios" element={<CentralAnuncios />} />}
+        {user.role === "ADMIN" && <Route path="/buscador" element={<Buscador />} />}
+        {user.role === "ADMIN" && <Route path="/moderacao" element={<Moderacao />} />}
         <Route path="/agendamentos" element={<Appointments />} />
         <Route path="/lembretes" element={<Reminders />} />
         <Route path="/leads/:id" element={<LeadDetail />} />

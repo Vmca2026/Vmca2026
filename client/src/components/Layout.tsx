@@ -120,15 +120,21 @@ export function Layout() {
             <NavLink to="/estoque" className={linkClass}>
               Estoque
             </NavLink>
-            <NavLink to="/central-anuncios" className={linkClass}>
-              Central de Anúncios
-            </NavLink>
-            <NavLink to="/buscador" className={linkClass}>
-              Buscador
-            </NavLink>
-            <NavLink to="/moderacao" className={linkClass}>
-              Moderação
-            </NavLink>
+            {user?.role === "ADMIN" && (
+              <NavLink to="/central-anuncios" className={linkClass}>
+                Central de Anúncios
+              </NavLink>
+            )}
+            {user?.role === "ADMIN" && (
+              <NavLink to="/buscador" className={linkClass}>
+                Buscador
+              </NavLink>
+            )}
+            {user?.role === "ADMIN" && (
+              <NavLink to="/moderacao" className={linkClass}>
+                Moderação
+              </NavLink>
+            )}
             <NavLink to="/agendamentos" className={linkClass}>
               Agendamentos
             </NavLink>

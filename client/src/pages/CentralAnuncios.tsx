@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { socket } from "../lib/socket";
 import { Lead, ResaleStatus } from "../lib/types";
+import { leadVehicleLabel, parseMoney } from "../lib/leadDisplay";
 
 const OWNED_STATUSES: Lead["status"][] = ["GANHO", "FECHADO"];
 
@@ -31,18 +32,7 @@ function shortId(id: string) {
 }
 
 function vehicleLabel(lead: Lead) {
-  const parts = [lead.vehicleBrand, lead.vehicleModel, lead.vehicleYear].filter(Boolean);
-  if (parts.length > 0) return parts.join(" ");
-  return lead.vehicleInfo || "Veículo sem identificação";
-}
-
-// O valor FIPE vem salvo como texto livre (ex: "R$ 135.000,00"), não como número — extrai o
-// valor numérico só pra poder calcular a margem.
-function parseMoneyText(value: string | null): number | null {
-  if (!value) return null;
-  const cleaned = value.replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3}(?:\D|$))/g, "").replace(",", ".");
-  const n = parseFloat(cleaned);
-  return Number.isFinite(n) ? n : null;
+  return leadVehicleLabel(lead) || "Veículo sem identificação";
 }
 
 function fmtMoney(value: number | null) {
@@ -50,7 +40,7 @@ function fmtMoney(value: number | null) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-function AdCopyPanel({ leadId }: { leadId: string }) {
+function AdCopyPanel({ leadId, hasVehicleData }: { leadId: string; hasVehicleData: boolean }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
@@ -82,11 +72,17 @@ function AdCopyPanel({ leadId }: { leadId: string }) {
       {!title && (
         <button
           onClick={generate}
-          disabled={loading}
+          disabled={loading || !hasVehicleData}
+          title={hasVehicleData ? undefined : "Preencha os dados do veículo no lead antes de gerar a legenda"}
           className="w-full rounded-md bg-[#0b2545] px-2 py-1.5 text-xs font-medium text-white hover:bg-[#122f5c] disabled:opacity-50"
         >
           {loading ? "Gerando..." : "Gerar legenda (Story/Feed)"}
         </button>
+      )}
+      {!hasVehicleData && !title && (
+        <div className="text-[11px] text-slate-500">
+          Preencha marca/modelo (ou a descrição do veículo) no lead antes de gerar.
+        </div>
       )}
       {error && <div className="text-xs text-red-600">{error}</div>}
       {title && (
@@ -117,11 +113,12 @@ function AdCopyPanel({ leadId }: { leadId: string }) {
 function ListingCard({ lead, onSell }: { lead: Lead; onSell: (lead: Lead) => void }) {
   const [showAdPanel, setShowAdPanel] = useState(false);
   const status = listingStatus(lead.resaleStatus);
-  const fipe = parseMoneyText(lead.fipeValue);
-  const venda = lead.salePrice ?? parseMoneyText(lead.askingPrice);
+  const fipe = parseMoney(lead.fipeValue);
+  const venda = lead.salePrice ?? parseMoney(lead.askingPrice);
   const margemValor = fipe != null && venda != null ? fipe - venda : null;
   const margemPercent = margemValor != null && fipe ? (margemValor / fipe) * 100 : null;
   const temTelefoneReal = lead.phone && !lead.phone.startsWith("estoque-");
+  const hasVehicleData = Boolean(lead.vehicleBrand || lead.vehicleModel || lead.vehicleInfo);
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
@@ -189,7 +186,7 @@ function ListingCard({ lead, onSell }: { lead: Lead; onSell: (lead: Lead) => voi
         </Link>
       </div>
 
-      {showAdPanel && <AdCopyPanel leadId={lead.id} />}
+      {showAdPanel && <AdCopyPanel leadId={lead.id} hasVehicleData={hasVehicleData} />}
     </div>
   );
 }

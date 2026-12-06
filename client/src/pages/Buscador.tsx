@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { socket } from "../lib/socket";
 
 interface Opportunity {
   id: string;
@@ -56,6 +57,12 @@ export function Buscador() {
 
   useEffect(() => {
     loadAll();
+    // Uma oportunidade aprovada/priorizada na fila de Moderação (possivelmente em outra aba ou
+    // por outra pessoa) precisa aparecer aqui sem precisar recarregar a página.
+    socket.on("opportunity:new", loadAll);
+    return () => {
+      socket.off("opportunity:new", loadAll);
+    };
   }, []);
 
   async function addModel(e: FormEvent) {
