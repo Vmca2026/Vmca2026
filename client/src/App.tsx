@@ -22,6 +22,7 @@ import { Parados } from "./pages/Parados";
 import { Limpeza } from "./pages/Limpeza";
 import { Buscador } from "./pages/Buscador";
 import { Moderacao } from "./pages/Moderacao";
+import { CentralAnuncios } from "./pages/CentralAnuncios";
 
 function PrivateRoutes() {
   const { user } = useAuth();
@@ -40,6 +41,7 @@ function PrivateRoutes() {
         <Route path="/parados" element={<Parados />} />
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/estoque" element={<Estoque />} />
+        <Route path="/central-anuncios" element={<CentralAnuncios />} />
         <Route path="/buscador" element={<Buscador />} />
         <Route path="/moderacao" element={<Moderacao />} />
         <Route path="/agendamentos" element={<Appointments />} />
