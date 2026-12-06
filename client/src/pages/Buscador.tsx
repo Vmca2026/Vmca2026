@@ -87,10 +87,11 @@ export function Buscador() {
     setManualError(null);
     setManualLoading(true);
     try {
-      await api.post("/opportunities/manual", {
+      const res = await api.post("/opportunities/manual", {
         rawText: manualText,
         sourceUrl: manualUrl.trim() || undefined,
       });
+      if (res.data?.warning) setManualError(res.data.warning);
       setManualText("");
       setManualUrl("");
       await loadAll();

@@ -318,6 +318,15 @@ model PurchaseOpportunity {
 
   status String @default("NOVA") // NOVA | DESCARTADA | CONTATADO | COMPRADO
 
+  // Fila de moderação: toda oportunidade processada passa primeiro por aqui — PENDENTE enquanto
+  // espera revisão humana, BARRADA quando a triagem automática já descarta (sem FIPE, margem
+  // fraca, sem preço — ver blockReason), e só vira APROVADA (ou IGNORADA) por ação manual no
+  // Buscador > Moderação. O "status" acima (NOVA/CONTATADO/COMPRADO/DESCARTADA) só passa a valer
+  // depois de aprovada.
+  moderationStatus String  @default("PENDENTE") // PENDENTE | BARRADA | APROVADA | IGNORADA
+  blockReason      String? // motivo do bloqueio automático, ex: "Margem abaixo de 5%"
+  priority         Boolean @default(false) // marcado como prioridade na moderação
+
   watchedModelId String?
   watchedModel   WatchedModel? @relation(fields: [watchedModelId], references: [id])
 
@@ -326,6 +335,7 @@ model PurchaseOpportunity {
 
   @@index([marginPercent])
   @@index([status])
+  @@index([moderationStatus])
 }
 
 // Histórico de veículos comprados/vendidos (antes ficava na planilha "Controle de Entrada e Saída").

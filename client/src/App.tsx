@@ -21,6 +21,7 @@ import { Rotina } from "./pages/Rotina";
 import { Parados } from "./pages/Parados";
 import { Limpeza } from "./pages/Limpeza";
 import { Buscador } from "./pages/Buscador";
+import { Moderacao } from "./pages/Moderacao";
 
 function PrivateRoutes() {
   const { user } = useAuth();
@@ -40,6 +41,7 @@ function PrivateRoutes() {
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/estoque" element={<Estoque />} />
         <Route path="/buscador" element={<Buscador />} />
+        <Route path="/moderacao" element={<Moderacao />} />
         <Route path="/agendamentos" element={<Appointments />} />
         <Route path="/lembretes" element={<Reminders />} />
         <Route path="/leads/:id" element={<LeadDetail />} />

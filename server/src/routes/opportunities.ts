@@ -3,21 +3,72 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { requireAuth } from "../middleware/auth";
 import { processListingText } from "../lib/opportunities";
+import { getIO } from "../lib/events";
 
 export const opportunitiesRouter = Router();
 opportunitiesRouter.use(requireAuth);
 
-// Lista as oportunidades encontradas, as com maior margem primeiro — é o que a tela do
-// Buscador mostra. Filtra por status (padrão: esconde as descartadas) e, opcionalmente, por
-// modelo monitorado.
+// Lista as oportunidades já aprovadas na moderação, as com maior margem primeiro (prioridade
+// primeiro) — é o que a tela do Buscador mostra. Filtra por status (padrão: esconde as
+// descartadas) e, opcionalmente, por modelo monitorado. As ainda PENDENTE/BARRADA ficam de fora
+// daqui — vivem na fila de Moderação.
 opportunitiesRouter.get("/", async (req, res) => {
   const status = typeof req.query.status === "string" ? req.query.status : undefined;
   const opportunities = await prisma.purchaseOpportunity.findMany({
-    where: status ? { status } : { status: { not: "DESCARTADA" } },
+    where: {
+      moderationStatus: "APROVADA",
+      ...(status ? { status } : { status: { not: "DESCARTADA" } }),
+    },
+    orderBy: [{ priority: "desc" }, { marginPercent: "desc" }],
+    take: 300,
+  });
+  res.json(opportunities);
+});
+
+// Fila de moderação: anúncios que passaram na triagem automática e esperam revisão humana.
+opportunitiesRouter.get("/moderacao", async (_req, res) => {
+  const opportunities = await prisma.purchaseOpportunity.findMany({
+    where: { moderationStatus: "PENDENTE" },
     orderBy: { marginPercent: "desc" },
     take: 300,
   });
   res.json(opportunities);
+});
+
+const moderateSchema = z.object({ action: z.enum(["aprovar", "priorizar", "ignorar"]) });
+
+opportunitiesRouter.patch("/:id/moderar", async (req, res) => {
+  const parsed = moderateSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+
+  const data =
+    parsed.data.action === "ignorar"
+      ? { moderationStatus: "IGNORADA" as const }
+      : { moderationStatus: "APROVADA" as const, priority: parsed.data.action === "priorizar" };
+
+  const opportunity = await prisma.purchaseOpportunity.update({ where: { id: req.params.id }, data });
+  getIO().emit(parsed.data.action === "ignorar" ? "opportunity:ignored" : "opportunity:new", opportunity);
+  res.json(opportunity);
+});
+
+// Métricas do dia pro dashboard de captação: quantos anúncios foram processados hoje, quantos
+// foram barrados automaticamente na triagem e a taxa de elegibilidade (o quanto passou pra
+// moderação em vez de ser barrado).
+opportunitiesRouter.get("/dashboard", async (_req, res) => {
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const where = { createdAt: { gte: startOfDay } };
+
+  const [processados, barrados, pendentes, aprovados] = await Promise.all([
+    prisma.purchaseOpportunity.count({ where }),
+    prisma.purchaseOpportunity.count({ where: { ...where, moderationStatus: "BARRADA" } }),
+    prisma.purchaseOpportunity.count({ where: { ...where, moderationStatus: "PENDENTE" } }),
+    prisma.purchaseOpportunity.count({ where: { ...where, moderationStatus: { in: ["APROVADA", "IGNORADA"] } } }),
+  ]);
+  const enviadosModeracao = pendentes + aprovados;
+  const eligibilityRate = processados > 0 ? (enviadosModeracao / processados) * 100 : 0;
+
+  res.json({ processados, barrados, enviadosModeracao, pendentes, eligibilityRate });
 });
 
 const updateSchema = z.object({
@@ -59,9 +110,12 @@ opportunitiesRouter.post("/manual", async (req, res) => {
   });
 
   if (!opportunity) {
-    return res.status(422).json({
-      error:
-        "Não foi possível aproveitar esse texto: ou não parece um anúncio de veículo, ou não achou o valor FIPE, ou a margem ficou abaixo de 5%.",
+    return res.status(422).json({ error: "Esse texto não parece um anúncio de veículo." });
+  }
+  if (opportunity.moderationStatus === "BARRADA") {
+    return res.status(201).json({
+      ...opportunity,
+      warning: `Anúncio processado, mas barrado na triagem automática: ${opportunity.blockReason}`,
     });
   }
   res.status(201).json(opportunity);
