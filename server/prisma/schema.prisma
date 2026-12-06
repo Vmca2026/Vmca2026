@@ -277,6 +277,66 @@ model Settings {
   // Limite diário dos envios em lote: dia ("AAAA-MM-DD") e quantos já saíram nele.
   broadcastSentDay   String?
   broadcastSentCount Int     @default(0)
+
+  // IDs dos grupos de WhatsApp monitorados pelo Buscador de oportunidades de compra, separados
+  // por vírgula (formato "1203630...@g.us"). Vazio/null = nenhum grupo monitorado.
+  watchedGroupIds String?
+}
+
+// Modelo de veículo que a loja quer comprar com margem — alimenta tanto a busca em grupos de
+// WhatsApp quanto a busca em sites de anúncio. Texto livre de propósito (ex: "Honda Civic 2018",
+// "Onix 2019 2020"), pra casar com o jeito que as pessoas escrevem nos anúncios.
+model WatchedModel {
+  id        String   @id @default(cuid())
+  query     String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  opportunities PurchaseOpportunity[]
+}
+
+// Um veículo de terceiro encontrado (em grupo de WhatsApp ou em site de anúncio) com preço
+// abaixo da FIPE — candidato a compra. Não é um Lead (o Lead é quem a loja atende pra comprar
+// depois de um primeiro contato); isso aqui é a fase de garimpo, antes de qualquer contato.
+model PurchaseOpportunity {
+  id           String    @id @default(cuid())
+  source       String // WHATSAPP_GROUP | WEB
+  sourceDetail String? // nome do grupo de WhatsApp, ou nome do site (ex: "OLX")
+  sourceUrl    String? // link do anúncio original, quando existir
+  rawText      String // mensagem/anúncio original, pra conferência manual
+
+  brand String?
+  model String?
+  year  String?
+  km    Int?
+
+  askingPrice   Float? // preço pedido no anúncio
+  fipeValue     Float? // valor FIPE encontrado pra esse veículo
+  fipeCode      String?
+  marginValue   Float? // fipeValue - askingPrice (quanto mais alto, melhor a oportunidade)
+  marginPercent Float? // marginValue / fipeValue * 100
+
+  status String @default("NOVA") // NOVA | DESCARTADA | CONTATADO | COMPRADO
+
+  // Fila de moderação: toda oportunidade processada passa primeiro por aqui — PENDENTE enquanto
+  // espera revisão humana, BARRADA quando a triagem automática já descarta (sem FIPE, margem
+  // fraca, sem preço — ver blockReason), e só vira APROVADA (ou IGNORADA) por ação manual no
+  // Buscador > Moderação. O "status" acima (NOVA/CONTATADO/COMPRADO/DESCARTADA) só passa a valer
+  // depois de aprovada.
+  moderationStatus String  @default("PENDENTE") // PENDENTE | BARRADA | APROVADA | IGNORADA
+  blockReason      String? // motivo do bloqueio automático, ex: "Margem abaixo de 5%"
+  priority         Boolean @default(false) // marcado como prioridade na moderação
+
+  watchedModelId String?
+  watchedModel   WatchedModel? @relation(fields: [watchedModelId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([marginPercent])
+  @@index([status])
+  @@index([moderationStatus])
+  @@index([sourceUrl])
 }
 
 // Histórico de veículos comprados/vendidos (antes ficava na planilha "Controle de Entrada e Saída").

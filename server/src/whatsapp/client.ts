@@ -8,6 +8,7 @@ import { fillTemplate, isOptOutMessage, randomDelayMs, recordBroadcastSent, rema
 import { prisma } from "../lib/prisma";
 import { getIO } from "../lib/events";
 import { generateAiReply, isAiPaused } from "../ai/attendant";
+import { handleGroupMessage } from "./groupWatcher";
 
 // Fica dentro de .wwebjs_auth (montado no volume persistente do Railway) de propósito: uma
 // pasta "uploads" separada, fora do volume, é recriada vazia a cada deploy — as fotos e
@@ -469,7 +470,12 @@ export function initWhatsApp() {
 
   client.on("message", async (msg) => {
     try {
-      if (msg.from.endsWith("@g.us")) return; // ignora grupos
+      if (msg.from.endsWith("@g.us")) {
+        // Grupos nunca viram lead nem recebem resposta automática — só o Buscador de
+        // oportunidades de compra dá uma olhada (e só nos grupos configurados em Configurações).
+        handleGroupMessage(msg).catch((err) => console.error("Buscador: erro ao tratar mensagem de grupo:", err));
+        return;
+      }
       if (msg.from === "status@broadcast") return; // ignora status/stories
       if (msg.fromMe) return;
       const isMediaMsg = msg.type === "image" || msg.type === "document";
